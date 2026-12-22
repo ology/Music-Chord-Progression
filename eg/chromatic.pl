@@ -7,7 +7,7 @@ use warnings;
 
 use Data::Dumper::Compact 'ddc';
 use MIDI::Util qw(setup_score midi_format);
-use Music::Chord::Progression;
+use Music::Chord::Progression ();
 
 my $score = setup_score();
 
