@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 
-# use a Markov network
+# Use a Markov network.
 
 use strict;
 use warnings;
