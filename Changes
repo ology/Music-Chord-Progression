@@ -2,6 +2,7 @@ Revision history for Music-Chord-Progression
 
 {{$NEXT}}
     - Add the eg/markov.pl example program.
+    - Add `markov` as an alternative to `net` in eg/chromatic.pl.
 
 0.0700 2026-12-22 09:25:19
     - Add support for `markov` matrix progression generation.
