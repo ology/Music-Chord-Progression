@@ -10,8 +10,11 @@ use strictures 2;
 use Carp qw(croak);
 use Data::Dumper::Compact qw(ddc);
 use Graph::Directed ();
+use Graph::Weighted ();
+use List::Util qw(sum0);
 use Music::Chord::Note ();
 use Music::Scales qw(get_scale_notes);
+use Scalar::Util qw(looks_like_number);
 
 use namespace::clean;
 
@@ -23,6 +26,29 @@ use namespace::clean;
   my $prog = Music::Chord::Progression->new;
 
   my $chord_type = $prog->substitution('m'); # m7 or mM7
+
+  $prog = Music::Chord::Progression->new(
+    net => {
+      1 => [qw( 4 5 6 )],
+      2 => [],
+      3 => [],
+      4 => [qw( 1 5 6 )],
+      5 => [qw( 1 4 6 )],
+      6 => [qw( 1 4 5 )],
+      7 => [] },
+  );
+
+  $prog = Music::Chord::Progression->new(
+    markov => [
+      [qw(0    0 0 0.1  0.65 0.25 0)], # 1
+      [qw(0    0 0 0    0    0    0)], # 2
+      [qw(0    0 0 0    0    0    0)], # 3
+      [qw(0.65 0 0 0    0.25 0.1  0)], # 4
+      [qw(0.1  0 0 0.25 0    0.65 0)], # 5
+      [qw(0.25 0 0 0.65 0.1  0    0)], # 6
+      [qw(0    0 0 0    0    0    0)], # 7
+    ],
+  );
 
   my $progression = $prog->generate;
 
@@ -68,6 +94,8 @@ If you do not wish a scale note to be chosen, include it among the
 keys, but do not refer to it and do not give it any neighbors.  Thus,
 in the first example, the 7th degree of the scale will never be chosen.
 
+This attribute is not used if a B<markov> matrix is given.
+
 Default:
 
   { 1 => [qw( 1 2 3 4 5 6 )],
@@ -110,12 +138,49 @@ has net => (
     },
 );
 
+=head2 markov
+
+The network transition probabilities between chords of the
+progression, given as a square matrix of non-negative numbers.
+
+Each row holds the probabilities of moving from that scale position to
+every position.  The first row is for position C<1>, the second row is
+for position C<2>, and so on.  The number of rows must equal the number
+of items in the B<chord_map>.
+
+To keep a position from being chosen, give it a probability of C<0> in
+every row, as in the example in the L</SYNOPSIS>.  Each row is a set
+of weights, so it is not required to sum to C<1>.
+
+If given, this matrix is used instead of the B<net>.
+
+Default: C<[]> (empty list)
+
+=cut
+
+has markov => (
+    is      => 'ro',
+    isa     => sub {
+        my ($matrix) = @_;
+        croak "$matrix is not an arrayref" unless ref $matrix eq 'ARRAY';
+        for my $row (@$matrix) {
+            croak "$row is not an arrayref" unless ref $row eq 'ARRAY';
+            croak 'markov must be a square matrix' unless @$row == @$matrix;
+            for my $p (@$row) {
+                croak(($p // 'undef') . ' is not a valid probability')
+                    unless looks_like_number($p) && $p >= 0;
+            }
+        }
+    },
+    default => sub { [] },
+);
+
 =head2 chord_map
 
 The chord names of each scale position.
 
 The number of items in this list must be equal to the number of keys
-in the B<net>.
+in the B<net>, or the number of rows in the B<markov> matrix.
 
 Default: C<[ '', 'm', 'm', '', '', 'm', 'dim' ]> (major scale)
 
@@ -343,7 +408,8 @@ has flat => (
 
 The network transition L<Graph> object.  This is a computed attribute.
 
-Default: C<Graph::Directed-E<gt>new>
+Default: C<Graph::Directed-E<gt>new>, or a L<Graph::Weighted> object
+if a B<markov> matrix is given.
 
 =cut
 
@@ -353,11 +419,23 @@ has graph => (
 );
 
 sub _build_graph {
-  my ($self) = @_;
-    my $g = Graph::Directed->new;
-    for my $posn (keys %{ $self->net }) {
-        for my $p (@{ $self->net->{$posn} }) {
-            $g->add_edge($posn, $p);
+    my ($self) = @_;
+    my $g;
+    if ($self->_has_markov) {
+        $g = Graph::Weighted->new;
+        my %rows;
+        for my $i (0 .. $#{ $self->markov }) {
+            my $row = $self->markov->[$i];
+            $rows{ $i + 1 } = { map { ($_ + 1 => $row->[$_]) } grep { $row->[$_] > 0 } 0 .. $#$row };
+        }
+        $g->populate(\%rows);
+    }
+    elsif ($self->net && keys %{ $self->net }) {
+        $g = Graph::Directed->new;
+        for my $posn (keys %{ $self->net }) {
+            for my $p (@{ $self->net->{$posn} }) {
+                $g->add_edge($posn, $p);
+            }
         }
     }
     return $g;
@@ -408,6 +486,7 @@ has verbose => (
   $prog = Music::Chord::Progression->new( # Override the defaults
     max        => 4,
     net        => { 1 => [...], ... 7 => [...] },
+    markov     => [ [qw(0.1 0.2 ... 0.7)], ... ],
     chord_map  => ['m','dim','','m','m','',''],
     scale_name => 'minor',
     scale_note => 'A',
@@ -433,8 +512,11 @@ attributes.
 sub generate {
     my ($self) = @_;
 
-    croak 'chord_map length must equal number of net keys'
-        unless @{ $self->chord_map } == keys %{ $self->net };
+    my ($count, $what) = $self->_has_markov
+        ? (scalar @{ $self->markov }, 'markov rows')
+        : (scalar keys %{ $self->net }, 'net keys');
+    croak "chord_map length must equal number of $what"
+        unless @{ $self->chord_map } == $count;
 
     print 'Graph: ' . $self->graph, "\n" if $self->verbose;
 
@@ -506,7 +588,7 @@ sub _next_successor {
 
     if ($n == 1) {
         if ($self->tonic == 0) {
-            $s = $self->graph->random_successor(1);
+            $s = $self->_random_successor(1);
         }
         elsif ($self->tonic == 1) {
             $s = 1;
@@ -517,7 +599,7 @@ sub _next_successor {
     }
     elsif ($n == $self->max) {
         if ($self->resolve == 0) {
-            $s = $self->graph->random_successor($v) || $self->_full_keys;
+            $s = $self->_random_successor($v) || $self->_full_keys;
         }
         elsif ($self->resolve == 1) {
             $s = 1;
@@ -527,15 +609,45 @@ sub _next_successor {
         }
     }
     else {
-        $s = $self->graph->random_successor($v);
+        $s = $self->_random_successor($v);
     }
 
     return $s;
 }
 
+sub _has_markov {
+    my ($self) = @_;
+    return @{ $self->markov } ? 1 : 0;
+}
+
+sub _random_successor {
+    my ($self, $v) = @_;
+
+    return $self->graph->random_successor($v) unless $self->_has_markov;
+
+    my @successors = sort { $a <=> $b } $self->graph->successors($v);
+    return undef unless @successors;
+
+    my @weights = map { $self->graph->get_cost([ $v, $_ ]) } @successors;
+
+    my $roll = rand sum0(@weights);
+    for my $i (0 .. $#successors) {
+        $roll -= $weights[$i];
+        return $successors[$i] if $roll < 0;
+    }
+
+    return $successors[-1];
+}
+
 sub _full_keys {
     my ($self) = @_;
-    my @keys = grep { keys @{ $self->net->{$_} } > 0 } keys %{ $self->net };
+    my @keys;
+    if ($self->_has_markov) {
+        @keys = grep { sum0(@{ $self->markov->[$_ - 1] }) > 0 } 1 .. @{ $self->markov };
+    }
+    elsif ($self->net && keys %{ $self->net }) {
+        @keys = grep { keys @{ $self->net->{$_} } > 0 } keys %{ $self->net };
+    }
     return $keys[int rand @keys];
 }
 
