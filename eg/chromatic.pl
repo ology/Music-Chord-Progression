@@ -13,14 +13,17 @@ my $score = setup_score();
 
 my $n = 12; # Number of chromatic scale notes
 
-# Make every chord point to every chord!
+# every vertex points to every vertex, including itself
 my $net = { map { $_ => [1 .. $n] } 1 .. $n };
+# every vertex has equal probability = 1
+my $markov = [ map { [ (1) x $n ] } 1 .. $n ];
 
 # Set all chords to minor
 my $chord_map = [ ('m') x $n ];
 
 my $prog = Music::Chord::Progression->new(
-    net        => $net,
+    # net        => $net,
+    markov     => $markov,
     chord_map  => $chord_map,
     scale_name => 'chromatic',
     substitute => 1,  # do substitute for extended chords
