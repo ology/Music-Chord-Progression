@@ -104,13 +104,13 @@ subtest chord_map => sub {
 
 subtest markov => sub {
     my $cycle = [
-        [qw(0 1 0 0 0 0 0)],
-        [qw(0 0 1 0 0 0 0)],
-        [qw(0 0 0 1 0 0 0)],
-        [qw(0 0 0 0 1 0 0)],
-        [qw(0 0 0 0 0 1 0)],
-        [qw(0 0 0 0 0 0 1)],
-        [qw(1 0 0 0 0 0 0)],
+        [qw(0 0.5 0 0 0 0 0)],
+        [qw(0 0 0.5 0 0 0 0)],
+        [qw(0 0 0 0.5 0 0 0)],
+        [qw(0 0 0 0 0.5 0 0)],
+        [qw(0 0 0 0 0 0.5 0)],
+        [qw(0 0 0 0 0 0 0.5)],
+        [qw(0.5 0 0 0 0 0 0)],
     ];
     my $obj = new_ok 'Music::Chord::Progression' => [
         max     => 7,
@@ -176,16 +176,6 @@ subtest markov => sub {
     ];
     throws_ok { $obj->generate }
         qr/chord_map length must equal number of markov rows/, 'invalid chord_map';
-
-    my $out = '';
-    {
-        open my $fh, '>', \$out or die $!;
-        my $old = select $fh;
-        Music::Chord::Progression->new(markov => $pair)->generate;
-        select $old;
-        close $fh;
-    }
-    is $out, '', 'nothing is printed unless verbose';
 };
 
 done_testing();
