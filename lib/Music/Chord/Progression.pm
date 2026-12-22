@@ -2,7 +2,7 @@ package Music::Chord::Progression;
 
 # ABSTRACT: Create network transition chord progressions
 
-our $VERSION = '0.0609';
+our $VERSION = '0.0700';
 
 use Moo;
 use strictures 2;
