@@ -730,10 +730,16 @@ L<Data::Dumper::Compact>
 
 L<Graph>
 
+L<Graph::Weighted>
+
+L<List::Util>
+
 L<Moo>
 
 L<Music::Chord::Note>
 
 L<Music::Scales>
+
+L<Scalar::Util>
 
 =cut
