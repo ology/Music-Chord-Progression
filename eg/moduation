@@ -1,4 +1,7 @@
 #!/usr/bin/env perl
+
+# change keys and generate fresh cords
+
 use strict;
 use warnings;
 

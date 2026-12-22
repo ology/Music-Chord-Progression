@@ -1,4 +1,7 @@
 #!/usr/bin/env perl
+
+# generate chords over a chromatic network
+
 use strict;
 use warnings;
 

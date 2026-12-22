@@ -1,4 +1,7 @@
 #!/usr/bin/env perl
+
+# basic usage
+
 use strict;
 use warnings;
 
