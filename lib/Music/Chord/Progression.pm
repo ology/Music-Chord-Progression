@@ -6,7 +6,6 @@ our $VERSION = '0.0701';
 
 use Moo;
 use strictures 2;
-
 use Carp qw(croak);
 use Data::Dumper::Compact qw(ddc);
 use Graph::Directed ();
