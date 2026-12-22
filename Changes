@@ -1,6 +1,7 @@
 Revision history for Music-Chord-Progression
 
 {{$NEXT}}
+    - Add some verosity.
 
 0.0609 2023-06-04 20:54:48
     - Use all minors for a chromatic scale.
