@@ -1,11 +1,9 @@
 #!/usr/bin/env perl
 
-# Use a Markov network.
+# Use a Markov network based on the Axis of Awesome, "Four-Chord Song."
 
 use strict;
 use warnings;
-
-use Data::Dumper::Compact 'ddc';
 use MIDI::Util qw(setup_score midi_format);
 use Music::Chord::Progression ();
 
@@ -25,8 +23,6 @@ my $prog = Music::Chord::Progression->new(
 );
 my $chords = $prog->generate;
 
-for my $chord (@$chords) {
-    $score->n('wn', midi_format(@$chord));
-}
+$score->n('wn', midi_format(@$_)) for @$chords;
 
 $score->write_score("$0.mid");
