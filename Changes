@@ -2,6 +2,7 @@ Revision history for Music-Chord-Progression
 
 {{$NEXT}}
     - Improve the eg/markov.pl program.
+    - Add the eg/markov-rt.pl program, illustrating real-time generation.
 
 0.0701 2026-12-22 14:10:24
     - Add the eg/markov.pl example program.
