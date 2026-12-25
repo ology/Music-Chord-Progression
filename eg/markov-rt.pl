@@ -11,7 +11,10 @@ use Music::Note ();
 my $port_name = shift || die "Usage: $0 midi_port_substring [channel] [udp_port] [beats_per_bar]\n";
 my $channel   = shift // 1;
 my $udp_port  = shift // 9000;
-my $beats     = shift // 1;
+my $beats     = shift // 2;
+
+my $bars = 0;
+my @progression;
 
 my $c = MIDI::ClockDaemon->new(
     port_name => $port_name,
@@ -29,12 +32,19 @@ my $prog = Music::Chord::Progression->new(
         [qw(0.25 0 0 0.65 0.1 0 0)],
         [qw(0 0 0 0 0 0 0)],
     ],
+    max     => 4,
+    # tonic   => 0,
+    resolve => 0,
     verbose => 1,
 );
 
-my @progression = map {
-    [ map { Music::Note->new($_, 'ISO')->format('midinum') } @$_ ]
-} $prog->generate->@*;
+my $fresh = sub {
+    @progression = map {
+        [ map { Music::Note->new($_, 'ISO')->format('midinum') } @$_ ]
+    } $prog->generate->@*;
+    return @progression;
+};
+@progression = $fresh->();
 
 my $i = 0;
 my @active;
@@ -48,6 +58,11 @@ my $cb = sub ($self, $tick) {
     say ddc \@active;
 
     $self->midi_out->note_on($channel - 1, $_, 100) for @active;
+
+    if ($bars % 4 == 0) {
+        @progression = $fresh->();
+    }
+    $bars++;
 };
 
 $c->invoke_worker($cb);
