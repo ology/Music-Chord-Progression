@@ -11,7 +11,7 @@ use Music::Note ();
 my $port_name = shift || die "Usage: $0 midi_port_substring [channel] [udp_port] [beats_per_bar]\n";
 my $channel   = shift // 1;
 my $udp_port  = shift // 9000;
-my $beats     = shift // 4;
+my $beats     = shift // 1;
 
 my $c = MIDI::ClockDaemon->new(
     port_name => $port_name,
